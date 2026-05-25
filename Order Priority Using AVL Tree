@@ -1,0 +1,158 @@
+import java.util.*;
+
+class AVLNode {
+    int deadline;  // HHMM format
+    String orderId;
+    int height;
+    AVLNode left, right;
+    AVLNode(int deadline, String orderId) {
+        this.deadline = deadline;
+        this.orderId = orderId;
+        this.height = 1;
+    }
+}
+
+public class FoodChainAVLInteractive {
+    private AVLNode root;
+    private List<String> rotationLog = new ArrayList<>();
+    private int orderCounter = 1;
+
+    private int height(AVLNode n) { return n == null ? 0 : n.height; }
+    private int balanceFactor(AVLNode n) { return n == null ? 0 : height(n.left) - height(n.right); }
+
+    private AVLNode rightRotate(AVLNode y) {
+        AVLNode x = y.left;
+        AVLNode T2 = x.right;
+        x.right = y;
+        y.left = T2;
+        y.height = Math.max(height(y.left), height(y.right)) + 1;
+        x.height = Math.max(height(x.left), height(x.right)) + 1;
+        rotationLog.add("RR Rotation at pivot " + y.deadline);
+        return x;
+    }
+
+    private AVLNode leftRotate(AVLNode x) {
+        AVLNode y = x.right;
+        AVLNode T2 = y.left;
+        y.left = x;
+        x.right = T2;
+        x.height = Math.max(height(x.left), height(x.right)) + 1;
+        y.height = Math.max(height(y.left), height(y.right)) + 1;
+        rotationLog.add("LL Rotation at pivot " + x.deadline);
+        return y;
+    }
+
+    public void insert(int deadline, String orderId) {
+        root = insertRec(root, deadline, orderId);
+    }
+
+    private AVLNode insertRec(AVLNode node, int deadline, String orderId) {
+        if (node == null) return new AVLNode(deadline, orderId);
+        if (deadline < node.deadline)
+            node.left = insertRec(node.left, deadline, orderId);
+        else if (deadline > node.deadline)
+            node.right = insertRec(node.right, deadline, orderId);
+        else return node;
+
+        node.height = Math.max(height(node.left), height(node.right)) + 1;
+        int bf = balanceFactor(node);
+
+        if (bf > 1 && deadline < node.left.deadline)
+            return rightRotate(node);
+        if (bf < -1 && deadline > node.right.deadline)
+            return leftRotate(node);
+        if (bf > 1 && deadline > node.left.deadline) {
+            node.left = leftRotate(node.left);
+            rotationLog.add("LR case at " + node.deadline);
+            return rightRotate(node);
+        }
+        if (bf < -1 && deadline < node.right.deadline) {
+            node.right = rightRotate(node.right);
+            rotationLog.add("RL case at " + node.deadline);
+            return leftRotate(node);
+        }
+        return node;
+    }
+
+    public List<String> getTopKUrgent(int k) {
+        List<String> result = new ArrayList<>();
+        getTopKRec(root, k, result);
+        return result;
+    }
+
+    private void getTopKRec(AVLNode node, int k, List<String> result) {
+        if (node == null || result.size() >= k) return;
+        getTopKRec(node.left, k, result);
+        if (result.size() < k) {
+            result.add(node.orderId + " (deadline: " + node.deadline + ")");
+            getTopKRec(node.right, k, result);
+        }
+    }
+
+    public void printTree() {
+        if (root == null) {
+            System.out.println("Tree is empty.");
+            return;
+        }
+        System.out.println("\nCurrent AVL Tree (ascending order, urgent first):");
+        printTreeRec(root, 0);
+    }
+
+    private void printTreeRec(AVLNode node, int level) {
+        if (node == null) return;
+        printTreeRec(node.left, level + 1);
+        System.out.println("  ".repeat(level) + node.deadline + "(bf=" + balanceFactor(node) + ")");
+        printTreeRec(node.right, level + 1);
+    }
+
+    public void showRotations() {
+        if (rotationLog.isEmpty()) System.out.println("No rotations occurred.");
+        else for (String log : rotationLog) System.out.println("  " + log);
+        rotationLog.clear();
+    }
+
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        FoodChainAVLInteractive system = new FoodChainAVLInteractive();
+
+        System.out.println("=== FoodChain AVL Tree - Real-time Order Urgency ===");
+        System.out.println("Enter orders with deadline (HHMM, e.g., 1830 for 6:30 PM).");
+        System.out.println("Smaller deadline = more urgent.\n");
+
+        while (true) {
+            System.out.println("\n--- MENU ---");
+            System.out.println("1. Insert new order");
+            System.out.println("2. Show top K urgent orders");
+            System.out.println("3. Display full AVL tree");
+            System.out.println("4. Exit");
+            System.out.print("Choice: ");
+            int choice = sc.nextInt();
+
+            if (choice == 1) {
+                System.out.print("Enter deadline (HHMM): ");
+                int deadline = sc.nextInt();
+                String orderId = "Order_" + system.orderCounter++;
+                System.out.println("Inserting: " + orderId + " with deadline " + deadline);
+                system.insert(deadline, orderId);
+                System.out.println("Rotations that occurred:");
+                system.showRotations();
+                system.printTree();
+            } else if (choice == 2) {
+                System.out.print("Enter K: ");
+                int k = sc.nextInt();
+                List<String> top = system.getTopKUrgent(k);
+                System.out.println("\nTOP " + k + " URGENT ORDERS (earliest deadline first):");
+                for (String s : top) System.out.println(s);
+                System.out.println("Time Complexity: O(log n + k)");
+            } else if (choice == 3) {
+                system.printTree();
+            } else if (choice == 4) {
+                System.out.println("Exiting...");
+                break;
+            } else {
+                System.out.println("Invalid choice.");
+            }
+        }
+        sc.close();
+    }
+}
